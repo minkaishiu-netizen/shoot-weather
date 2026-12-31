@@ -58,6 +58,12 @@ export function verdict(j,hours,pct,lead,from=0,to=24){
  if(conf==='高'&&(lead>=4||pct==null))conf='中';
  return{rain,conf,umbrella:rain?'要帶傘':conf!=='低'&&e<.2?'不用帶傘':'帶把傘比較保險'};
 }
+// 畫面用的天氣種類；cloud 是白天平均雲量，可以沒有
+export function skyKind(v,j,cloud,night=false){
+ if(v.rain==null)return'none';
+ if(v.rain){const mm=Math.max(0,...j.win.map(x=>x.mm));return mm>=10?'heavy':mm>=2.5?'rain':'drizzle'}
+ return cloud==null?'partly':cloud>75?'cloudy':cloud>35?'partly':night?'night':'clear';
+}
 export function headline(name,label,j,v,lead,part=''){
  const when=label+part;
  if(v.rain==null)return`${when}的資料不足，現在無法判斷`;

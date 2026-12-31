@@ -1,5 +1,7 @@
 import{CITIES}from'./places.js';
 import*as C from'./core.js';
+import{weatherIcon,factIcon}from'./icons.js';
+import{scene}from'./scene.js';
 const $=i=>document.getElementById(i),store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
 const API='https://api.open-meteo.com/v1/forecast',ENS='https://ensemble-api.open-meteo.com/v1/ensemble',CWA='https://opendata.cwa.gov.tw/api/v1/rest/datastore/';
 const MS=C.MODELS.map(m=>m[0]).join(',');
@@ -17,7 +19,7 @@ const pt=()=>CITIES[S.city].areas.find(a=>a[0]===S.area);
 async function load(force){
  const seq=++S.seq,city=S.city,area=S.area,ck='c:'+city+':'+area,old=store.get(ck);
  S.rain=S.site=S.ens=S.cwa=null;S.at=0;$('msg').textContent='';
- if(old){Object.assign(S,old);render()}else{$('h').textContent='正在抓取最新預報…';for(const i of['where','sure','why'])$(i).textContent='';for(const i of['bars','facts','grid','wk'])$(i).replaceChildren();$('top').dataset.l='none'}
+ if(old){Object.assign(S,old);render()}else{$('h').textContent='正在抓取最新預報…';for(const i of['where','sure','why'])$(i).textContent='';for(const i of['bars','facts','grid','wk'])$(i).replaceChildren();$('top').dataset.l='none';setScene('none')}
  if(old&&!old.part&&!force&&Date.now()-old.at<30*60e3){loadCwa(seq);return}
  const as=CITIES[city].areas,p=pt();
  const main=get(q(API,{...base,latitude:as.map(a=>a[1]),longitude:as.map(a=>a[2]),hourly:'precipitation',models:MS}));
@@ -74,6 +76,10 @@ function whyText(d,from,to){
  const max=Math.max(0,...h.slice(from,to).map(x=>x.of)),n=C.anyWet(h,from,to),c=C.memberChance(S.ens,d,from,to);
  return max?`依據：${max} 個氣象模型有 ${n} 個報雨`+(c?`，歐洲 ${c.n} 次模擬有 ${c.pct}% 下雨`:'')+'。':'';
 }
+const cloudAvg=(d,a=8,b=17)=>{const x=slice(d,'cloud_cover').slice(a,b).filter(x=>x!=null);return x.length?x.reduce((p,c)=>p+c,0)/x.length:null};
+const isNight=d=>{const t=C.taipei(),y=S.site?.daily,i=y?y.time.indexOf(d):-1;return d===t.date&&(i<0?t.hour<6||t.hour>=18:t.hour<+y.sunrise[i].slice(11,13)||t.hour>=+y.sunset[i].slice(11,13)+1)};
+const kindOf=(d,j,v)=>{const n=isNight(d),h=start(d);return C.skyKind(v,j,n?cloudAvg(d,h,24):cloudAvg(d,Math.min(h>8?h:8,16)),n)};
+const setScene=scene($('sky'));
 const el=(t,o={},...k)=>{const e=document.createElement(t);for(const[a,v]of Object.entries(o))a==='on'?e.onclick=v:a in e?e[a]=v:e.setAttribute(a,v);e.append(...k);return e};
 const pick=d=>{S.date=d;render()};
 function setArea(a){S.area=a;store.set('sel',{city:S.city,area:a});selects();return load()}
@@ -81,10 +87,11 @@ function render(){
  const today=C.taipei().date;if(S.date<today)S.date=today;
  if(!S.rain)return;
  const d=S.date,f=start(d),h=hours(S.area,d),j=J(d,f),v=V(d,j,f),l=lead(d),nm=C.dayName(d,today);
- $('top').dataset.l=v.rain==null?'none':v.conf==='低'?'maybe':v.rain?'rain':'dry';document.querySelector('meta[name=theme-color]').content=getComputedStyle($('top')).backgroundColor;
+ $('top').dataset.l=kindOf(d,j,v);setScene($('top').dataset.l);document.querySelector('meta[name=theme-color]').content=getComputedStyle($('top')).backgroundColor;
  $('h').textContent=C.headline(S.area,nm,j,v,l);$('where').textContent=whereText(d,f,24);$('sure').textContent=sureText(d,j,v,f,24);$('why').textContent=whyText(d,f,24);
+ const dayIcon=x=>{const s=start(x),k=J(x,s);return weatherIcon(kindOf(x,k,V(x,k,s)))};
  const ds=Array.from({length:7},(_,i)=>C.addDays(today,i));
- $('days').replaceChildren(...ds.map(x=>el('button',{on:()=>pick(x),'aria-pressed':String(x===d)},el('b',{textContent:C.dayName(x,today)}),`${+x.slice(5,7)}/${+x.slice(8)}`)));
+ $('days').replaceChildren(...ds.map(x=>el('button',{on:()=>pick(x),'aria-pressed':String(x===d)},el('b',{textContent:C.dayName(x,today)}),dayIcon(x),`${+x.slice(5,7)}/${+x.slice(8)}`)));
  $('t1').textContent=`${nm}${S.area}逐時降雨`;$('t2').textContent=`${nm}哪一區、幾點下雨`;
  $('bars').replaceChildren(...(h||[]).map((x,i)=>{const e=el('i',{title:x.of?`${i} 時：${x.of} 個模型有 ${x.n} 個說會下雨`:`${i} 時：無資料`,className:i<f?'p':''});e.style.height=(x.share||0)*100+'%';return e}));
  $('bars').setAttribute('role','img');$('bars').setAttribute('aria-label',$('h').textContent);
@@ -97,7 +104,7 @@ function render(){
  $('wn').textContent=weekText(ds)+(S.ens?'右邊是降雨機率。':'');
  $('wk').replaceChildren(...ds.map(x=>{const s=start(x),k=J(x,s),u=V(x,k,s),t=C.dayName(x,today),L=lead(x),m=C.memberChance(S.ens,x,s),T=temps(x);
   const txt=u.rain==null?'資料不足':!u.rain?'不會下雨':L<4&&k.win.length?k.win.slice(0,2).map(C.span).join('、')+'會下雨':'會下雨';
-  return el('button',{on:()=>{pick(x);scrollTo({top:0})}},el('b',{textContent:t}),el('span',{},el('span',{textContent:txt}),el('small',{textContent:[u.conf&&'把握'+u.conf,T].filter(Boolean).join('，')})),el('em',{textContent:m?m.pct+'%':''}))}));
+  return el('button',{on:()=>{pick(x);scrollTo({top:0})}},el('b',{textContent:t}),weatherIcon(kindOf(x,k,u)),el('span',{},el('span',{textContent:txt}),el('small',{textContent:[u.conf&&'把握'+u.conf,T].filter(Boolean).join('，')})),el('em',{textContent:m?m.pct+'%':''}))}));
  $('up').textContent=S.at?'預報抓取時間：'+new Date(S.at).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}):'';
 }
 function weekText(ds){const t=C.taipei().date,k=ds.map(x=>[C.dayName(x,t),V(x,J(x,start(x)),start(x))]).filter(x=>x[1].rain!=null),n=r=>k.filter(x=>x[1].rain===r).map(x=>x[0]).join('、');
@@ -105,16 +112,17 @@ function weekText(ds){const t=C.taipei().date,k=ds.map(x=>[C.dayName(x,t),V(x,J(
  const r=n(true),m=n(false);return`${S.city}${S.area}：`+(!r?'這七天都不會下雨':!m?'這七天每天都會下雨':`${r}會下雨，${m}不會`)+'。'}
 function slice(d,k){const h=S.site?.hourly,o=h?h.time.indexOf(d+'T00:00'):-1;return o<0||!h[k]?[]:h[k].slice(o,o+24)}
 function temps(d){const t=slice(d,'temperature_2m').filter(x=>x!=null);return t.length?`${Math.round(Math.min(...t))}–${Math.round(Math.max(...t))}°C`:''}
+const FI={'白天最長的無雨時段':'clock','預估雨勢':'drop','日出／日落':'rise','氣溫':'temp','白天雲量':'cloud','最大陣風':'wind','氣象署最高降雨機率':'drop'};
 function facts(d,h,j,v,f){
  const o=[],b=h&&C.bestWindow(h,Math.max(6,f),18);
  if(h&&f<16)o.push(['白天最長的無雨時段',v.rain&&(lead(d)>=4||!j.win.length)?'雨斷斷續續，抓不出來':b?C.span(b):'沒有']);
  if(j.win.length)o.push(['預估雨勢',C.strength(Math.max(...j.win.map(w=>w.mm)))]);
  const y=S.site?.daily,i=y?y.time.indexOf(d):-1;if(i>=0)o.push(['日出／日落',y.sunrise[i].slice(11)+'／'+y.sunset[i].slice(11)]);
  const t=temps(d);if(t)o.push(['氣溫',t]);
- const avg=slice(d,'cloud_cover').slice(8,17).filter(x=>x!=null);if(avg.length){const c=avg.reduce((a,x)=>a+x,0)/avg.length;o.push(['白天雲量',`${Math.round(c)}%，${c>75?'陰天':c>35?'多雲':'晴朗'}`])}
+ const c=cloudAvg(d);if(c!=null){o.push(['白天雲量',`${Math.round(c)}%，${c>75?'陰天':c>35?'多雲':'晴朗'}`])}
  const g=slice(d,'wind_gusts_10m').filter(x=>x!=null);if(g.length){const v=Math.max(...g);o.push(['最大陣風',`${Math.round(v)} 公里/時${v>=39?'，風很大':''}`])}
  if(S.cwa){const z=S.cwa.filter(x=>x.s.slice(0,10)===d);if(z.length){const m=z.reduce((a,x)=>x.p>a.p?x:a);o.push(['氣象署最高降雨機率',`${m.p}%（${+m.s.slice(11,13)}–${+m.e.slice(11,13)||24} 時）`])}}
- $('facts').replaceChildren(...o.map(([a,v])=>el('div',{},el('dt',{textContent:a}),el('dd',{textContent:v}))));
+ $('facts').replaceChildren(...o.map(([a,v])=>el('div',{},el('dt',{},factIcon(FI[a]),a),el('dd',{textContent:v}))));
 }
 async function ask(text){
  const today=C.taipei().date,r=C.parseQuestion(text,CITIES,S.city,today);
