@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW"><head><meta charset="utf-8">
+<title>拍攝天氣</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffcf3f">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="拍攝天氣">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10151c);--ink:light-dark(#14181f,#eef2f6);--sub:light-dark(#56606d,#a3afbd);--line:light-dark(#dfe3e8,#2a333f);--rain:light-dark(#1b4fd1,#6d9bff);--soft:light-dark(#f1f3f6,#1a222c)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;overflow-x:clip}
+header,section,footer{padding:24px max(18px,env(safe-area-inset-right)) 24px max(18px,env(safe-area-inset-left))}
+header>*,section>*,footer>*{max-width:720px;margin-inline:auto}
+header{--h:#ffcf3f;--hi:#1b1a12;background:var(--h);color:var(--hi);padding-top:calc(14px + env(safe-area-inset-top));padding-bottom:28px}
+header[data-l=rain]{--h:#1b4fd1;--hi:#fff}header[data-l=maybe]{--h:#a9c8ee;--hi:#10213c}header[data-l=none]{--h:#d9dde2;--hi:#14181f}
+.pick{display:flex;gap:8px}select,input,button{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px}
+.pick select{flex:1;border:0;background:color-mix(in srgb,var(--hi) 12%,transparent);color:var(--hi);font-weight:600}.pick option{color:#14181f;background:#fff}
+.pick button{border:0;background:var(--hi);color:var(--h);font-weight:600}
+button{cursor:pointer}:focus-visible{outline:3px solid var(--rain);outline-offset:2px}header :focus-visible{outline-color:var(--hi)}
+h1{font-size:clamp(30px,8.4vw,46px);line-height:1.2;font-weight:800;margin-block:26px 10px;text-wrap:balance}
+header p{margin-block:0 6px;font-size:17px}
+h2{font-size:21px;line-height:1.3;margin-block:0 4px}.note{color:var(--sub);font-size:14px;margin-block:0 14px}
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:20px}
+.days button{border:0;padding:8px 0;background:color-mix(in srgb,var(--hi) 10%,transparent);color:var(--hi);font-size:14px;line-height:1.35}
+.days b{display:block;font-size:15px}.days [aria-pressed=true]{background:var(--hi);color:var(--h)}
+form{display:flex;gap:8px}form input{flex:1}form button{background:var(--rain);color:var(--bg);border:0;font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.chips button{font-size:14px;border-radius:22px}
+#ans{margin-top:14px;font-size:18px;font-weight:600}
+.bars{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:2px;height:120px;align-items:end;border-bottom:2px solid var(--ink)}
+.bars i{background:var(--rain);border-radius:3px 3px 0 0}.bars .p{opacity:.25}
+.ax{display:grid;grid-template-columns:repeat(4,1fr);font-size:13px;color:var(--sub);margin-top:4px}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:16px;margin-block:22px 0}dt{font-size:14px;color:var(--sub)}dd{margin:0;font-size:20px;font-weight:700;line-height:1.35}
+.row{display:grid;grid-template-columns:76px 1fr;gap:8px;align-items:center;width:100%;border:0;background:none;padding:0;text-align:start;min-height:32px;border-radius:4px;font-size:15px}
+.row[aria-current=true]{font-weight:800;color:var(--rain)}
+.cells{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:1px;height:20px}.cells i{background:var(--line)}
+h3{font-size:14px;color:var(--sub);margin-block:14px 2px;font-weight:600}
+.wk button{display:grid;grid-template-columns:64px 1fr auto;gap:10px;width:100%;text-align:start;border:0;border-top:1px solid var(--line);border-radius:0;background:none;padding:12px 0;align-items:center}
+.wk small{display:block;color:var(--sub);font-size:14px}.wk em{font-style:normal;font-weight:700;color:var(--rain)}
+.alt{background:var(--soft)}details{border-top:1px solid var(--line);padding-block:12px}summary{cursor:pointer;font-weight:600;min-height:32px}
+label{display:block;margin-block:10px 4px}a{color:var(--rain)}#msg:empty{display:none}#msg{font-weight:600}footer{font-size:14px;color:var(--sub);padding-bottom:calc(32px + env(safe-area-inset-bottom))}
+</style></head><body>
+<header id="top" data-l="none">
+ <div class="pick"><select id="city" aria-label="縣市"></select><select id="area" aria-label="行政區"></select><button id="re">更新</button></div>
+ <h1 id="h">正在抓取最新預報…</h1><p id="where"></p><p id="sure"></p><p id="msg" role="status"></p>
+ <div class="days" id="days"></div>
+</header>
+<section class="alt"><h2>直接問</h2>
+ <form id="f"><input id="q" aria-label="輸入問題" placeholder="明天下午大甲會下雨嗎" enterkeyhint="search"><button>問</button></form>
+ <div class="chips" id="chips"></div><div id="ans" role="status"></div></section>
+<section><h2 id="t1">逐時降雨</h2><p class="note">長條越高，代表越多氣象模型認為那個小時會下雨。</p>
+ <div class="bars" id="bars"></div><div class="ax"><span>0 時</span><span>6 時</span><span>12 時</span><span>18 時</span></div>
+ <dl id="facts"></dl></section>
+<section class="alt"><h2 id="t2">哪一區、幾點下雨</h2><p class="note">左邊 0 時，右邊 24 時。顏色越深越有把握。點區名可切換。</p><div id="grid"></div></section>
+<section><h2>接下來一週</h2><p class="note" id="wn"></p><div class="wk" id="wk"></div></section>
+<footer>
+ <details><summary>這份預報可以信到什麼程度</summary>
+ <p>三天內的時段可以拿來排班，第五天以後只看趨勢。模型格點約 5 到 25 公里，相鄰的區常落在同一格，所以「西屯有、南屯沒有」這種差異不要太當真；海線、山區、市區之間的差異較可靠。</p>
+ <p>夏季午後雷陣雨是所有模型的弱點，開拍前兩小時請再看<a href="https://www.cwa.gov.tw/V8/C/W/OBS_Radar.html">氣象署雷達回波</a>。颱風與豪雨請以<a href="https://www.cwa.gov.tw/">氣象署</a>警特報為準。</p></details>
+ <details><summary>加入氣象署鄉鎮預報（選用）</summary>
+ <p>到<a href="https://opendata.cwa.gov.tw/">氣象資料開放平臺</a>免費註冊，取得授權碼後貼在這裡。授權碼只存在這支手機。</p>
+ <label for="key">授權碼</label><form id="kf"><input id="key" type="password" autocomplete="off"><button>儲存</button></form><p id="ks" role="status"></p></details>
+ <p id="up"></p><p>資料來源：<a href="https://open-meteo.com/">Open-Meteo</a>（CC BY 4.0），彙整各國氣象機構模型。</p>
+</footer>
+<script type="module" src="app.js"></script></body></html>
