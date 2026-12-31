@@ -25,7 +25,7 @@ export function windows(hours,min,from=0,to=24){
   else out.push({from:i,to:i+1,peak:x.share,mm:x.mm})}
  return out;
 }
-export const strength=mm=>mm>=10?'大雨':mm>=2.5?'明顯的雨':'小雨';
+export const strength=mm=>mm>=10?'大雨':mm>=2.5?'中雨':'小雨';
 // level: rain / maybe / dry / none
 export function judge(hours,from=0,to=24){
  if(!hours||!hours.slice(from,to).some(x=>x.of>=2))return{level:'none',win:[]};
@@ -47,14 +47,25 @@ export function bestWindow(hours,from=6,to=18){
   if(ok&&s==null)s=i; if(!ok&&s!=null){if(!best||i-s>best.to-best.from)best={from:s,to:i};s=null}}
  return best&&best.to-best.from>=2?best:null;
 }
-export function headline(name,label,j,lead,part=''){
+// 一定表態「會／不會」，不確定的程度另外用 conf 表示
+export function verdict(j,hours,pct,lead,from=0,to=24){
+ if(j.level==='none')return{rain:null,conf:'',umbrella:''};
+ const of=Math.max(0,...hours.slice(from,to).map(x=>x.of)),m=of?anyWet(hours,from,to)/of:0;
+ const rain=j.level==='rain'||(j.level==='maybe'&&(pct==null?m>=.5:pct>=50));
+ // 說會下雨時看兩種來源的平均；說不會時只要有一種來源不同意就降低把握
+ const e=pct==null?m:rain?(m+pct/100)/2:Math.max(m,pct/100);
+ let conf=pct==null&&!rain?'低':rain?(e>=.7?'高':e>=.4?'中':'低'):(e<=.1?'高':e<=.3?'中':'低');
+ if(conf==='高'&&(lead>=4||pct==null))conf='中';
+ return{rain,conf,umbrella:rain?'要帶傘':conf!=='低'&&e<.2?'不用帶傘':'帶把傘比較保險'};
+}
+export function headline(name,label,j,v,lead,part=''){
  const when=label+part;
- if(j.level==='none')return`${when}的資料不足，現在無法判斷`;
- if(j.level==='dry')return`${when}${name}大致不會下雨`;
- if(lead>=4)return`${when}${name}${j.level==='rain'?'偏向有雨':'有機會下雨'}，時段還抓不準`;
- if(!j.win.length)return`${when}${name}${j.level==='rain'?'很可能':'可能'}有零星小雨，時段不明確`;
+ if(v.rain==null)return`${when}的資料不足，現在無法判斷`;
+ if(!v.rain)return`${when}${name}不會下雨`;
+ if(lead>=4)return`${when}${name}會下雨`;
+ if(!j.win.length)return`${when}${name}會飄毛毛雨`;
  const w=j.win.slice(0,2).map(span).join('、')+(j.win.length>2?' 等時段':'');
- return`${when}${name} ${w}${j.level==='rain'?'很可能下雨':'可能下雨'}`;
+ return`${when}${name} ${w}會下${strength(Math.max(...j.win.map(x=>x.mm)))}`;
 }
 // 哪些區會下雨，依把握程度排序
 export function wetAreas(list,min=.5){

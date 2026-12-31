@@ -11,4 +11,8 @@ test('問句',()=>{
  A.equal(p('台中區域明天').area,null);A.equal(p('台中東區明天').area,'東區');
  A.equal(p('後天淡水').city,'新北市');A.equal(p('台北大安明晚').city,'台北市');A.equal(p('明晚').part[0],'晚上')});
 test('毛毛雨不可說成無雨',()=>{const h=hs({}),d=C.judge(h);A.equal(C.blend(d,h,88).level,'rain');A.equal(C.blend(d,h,35).level,'maybe');A.equal(C.blend(d,h,5).level,'dry');A.equal(C.blend(d,h,undefined).level,'dry');
- const x=hs({});[0,1,2].forEach(k=>x[k*5].who=[k]);A.equal(C.blend(C.judge(x),x,0).level,'maybe');A.match(C.headline('西屯區','明天',C.blend(d,h,88),1),/零星小雨/)});
+ const x=hs({});[0,1,2].forEach(k=>x[k*5].who=[k]);A.equal(C.blend(C.judge(x),x,0).level,'maybe');});
+test('一定表態，並標示把握',()=>{const h=hs({}),v=(p,l=1)=>C.verdict(C.blend(C.judge(h),h,p),h,p,l);
+ A.deepEqual(v(2),{rain:false,conf:'高',umbrella:'不用帶傘'});A.equal(v(15).umbrella,'不用帶傘');A.equal(v(25).umbrella,'帶把傘比較保險');A.equal(v(45).rain,false);A.equal(v(45).conf,'低');A.equal(v(45).umbrella,'帶把傘比較保險');A.equal(v(60).rain,true);A.equal(v(2,5).conf,'中');A.equal(v(undefined).conf,'低');
+ const w=hs({14:1,15:1});w[14].who=[0,1,2,3,4,5];const j=C.judge(w),x=C.verdict(j,w,90,1);A.equal(x.conf,'高');A.equal(C.headline('西屯區','明天',j,x,1),'明天西屯區 14–16 時會下小雨');
+ for(const p of[0,20,40,60,80,100])for(const l of[0,5])A.doesNotMatch(C.headline('西區','明天',C.blend(C.judge(h),h,p),v(p,l),l),/可能|大致|偏向/)});
